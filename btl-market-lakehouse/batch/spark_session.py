@@ -15,6 +15,7 @@ def build_spark(
         SparkSession.builder.appName(app_name)
         .config("spark.sql.shuffle.partitions", "8")
         .config("spark.sql.sources.partitionOverwriteMode", "dynamic")
+        .config("spark.sql.session.timeZone", "UTC")
     )
     if minio_endpoint:
         builder = (
@@ -24,4 +25,6 @@ def build_spark(
             .config("spark.hadoop.fs.s3a.path.style.access", "true")
             .config("spark.hadoop.fs.s3a.impl", "org.apache.hadoop.fs.s3a.S3AFileSystem")
         )
+        if minio_endpoint.lower().startswith("http://"):
+            builder = builder.config("spark.hadoop.fs.s3a.connection.ssl.enabled", "false")
     return builder.getOrCreate()

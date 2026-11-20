@@ -5,7 +5,7 @@ s3a://lake/bronze/*.json        (written by Kafka Connect, role A)
         │  bronze_to_silver.py
         ▼
 s3a://lake/silver/trades        Parquet, deduped by trade_id, partitioned by asset_class/dt
-        │  silver_to_gold.py
+        │  silver_to_gold.py: trades -> 1-minute bars -> daily
         ▼
 s3a://lake/gold/
 ├── daily_bars/
@@ -22,7 +22,8 @@ spark-submit --packages org.apache.hadoop:hadoop-aws:3.3.4 \
   --bronze s3a://lake/bronze --silver s3a://lake/silver/trades \
   --minio-endpoint http://minio:9000 --access-key minioadmin --secret-key minioadmin
 
-spark-submit batch/jobs/silver_to_gold.py \
+spark-submit --packages org.apache.hadoop:hadoop-aws:3.3.4 \
+  batch/jobs/silver_to_gold.py \
   --silver s3a://lake/silver/trades --gold s3a://lake/gold \
   --rates s3a://lake/bronze/rates.ticks \
   --minio-endpoint http://minio:9000 --access-key minioadmin --secret-key minioadmin

@@ -38,8 +38,34 @@ def main() -> None:
         secret_key=args.secret_key,
     )
     silver = spark.read.parquet(args.silver)
+
+    # Silver contains trades, not bars. Build the 1-minute bars here so the
+    # batch layer is independent from role B's streaming output.
+    bars = (
+        silver.filter(F.col("symbol").isNotNull())
+        .filter(F.col("event_time_ts").isNotNull())
+        .withColumn("window_start", F.date_trunc("minute", F.col("event_time_ts")))
+        .groupBy("symbol", "window_start")
+        .agg(
+            F.expr("min_by(price, event_time_ts)").alias("open"),
+            F.max("price").alias("high"),
+            F.min("price").alias("low"),
+            F.expr("max_by(price, event_time_ts)").alias("close"),
+            F.sum("volume").alias("volume"),
+            F.sum(F.col("price") * F.col("volume")).alias("notional"),
+            F.count("*").alias("trade_count"),
+        )
+        .withColumn(
+            "vwap",
+            F.when(F.col("volume") == 0, F.lit(None).cast("double")).otherwise(
+                F.col("notional") / F.col("volume")
+            ),
+        )
+        .drop("notional")
+    )
+
     daily = (
-        silver.groupBy("symbol", F.to_date("window_start").alias("day"))
+        bars.groupBy("symbol", F.to_date("window_start").alias("day"))
         .agg(
             F.expr("min_by(open, window_start)").alias("open"),
             F.max("high").alias("high"),

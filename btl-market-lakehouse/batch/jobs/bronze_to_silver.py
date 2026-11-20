@@ -37,7 +37,9 @@ def main() -> None:
     )
     bronze = spark.read.schema(TRADE_SCHEMA).json(args.bronze)
     silver = (
-        bronze.filter(F.col("symbol").isNotNull())
+        bronze.filter(F.col("trade_id").isNotNull())
+        .filter(F.col("symbol").isNotNull())
+        .filter(F.col("event_time").isNotNull())
         .filter(F.col("price") > 0)
         .filter(F.col("volume") >= 0)
         .withColumn("event_time_ts", (F.col("event_time") / 1000).cast("timestamp"))
