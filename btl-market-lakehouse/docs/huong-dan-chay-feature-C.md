@@ -106,11 +106,36 @@ Không cần cài `pyspark`, `airflow`, `boto3` cho local demo.
 
 ### 3.5. Tài nguyên tối thiểu
 
-- Local demo: 1 GB RAM, 500 MB đĩa.
-- Spark local + sample nhỏ: 4 GB RAM, 3-5 GB đĩa trống.
-- Spark + MinIO + Airflow: 8-10 GB RAM, 8-10 GB đĩa trống.
-- Máy hiện tại: khoảng **2,4 GB đĩa trống**, **2,6 GB RAM available**, chưa có Java.
-  Vì vậy chỉ nên chạy local demo, không cài Spark/full stack trên máy này.
+| Chế độ chạy | RAM | Đĩa trống | Kết luận với 4 GB RAM |
+|---|---|---|---|
+| Local demo (`pytest` + `run_local_batch.py`) | 1-2 GB | 500 MB | ✅ Thoải mái |
+| Spark local `file:///` + sample 240 dòng | 4 GB (mức tối thiểu) | 3-5 GB | ⚠️ Đủ nếu ép cấu hình bên dưới |
+| Spark + MinIO `s3a://` | 6-8 GB | 8 GB | ⚠️ Rất sát, nên nâng RAM |
+| Airflow + Spark + MinIO | 8-16 GB | 20-30 GB | ❌ Không đủ |
+
+Với máy **4 GB RAM**, Spark local phải chạy 2 luồng và giới hạn bộ nhớ. Không dùng
+`local[*]` vì sẽ cấp phát quá nhiều Python worker:
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+export PYSPARK_PYTHON=python3
+export PYSPARK_DRIVER_PYTHON=python3
+
+spark-submit --master 'local[2]' \
+  --conf spark.driver.memory=1g \
+  --conf spark.executor.memory=1g \
+  batch/jobs/bronze_to_silver.py \
+  --bronze file:///tmp/btl-lake/bronze/trades \
+  --silver file:///tmp/btl-lake/silver/trades
+```
+
+Làm tương tự cho `silver_to_gold.py` và `train_kmeans.py`. Dùng sample của
+`scripts/generate_samples.py`, không chạy đồng thời MinIO/Airflow.
+
+Lưu ý: trở ngại lớn hơn RAM là **đĩa**. Java ~300 MB, Spark ~400 MB lúc tải nhưng
+~1,2 GB sau giải nén, cộng Maven cache `hadoop-aws` ~200 MB: cần ít nhất 3-5 GB trống.
+Máy hiện tại có **~4,6 GB RAM available** và chỉ **~2,2 GB đĩa trống**, chưa có Java
+và `spark-submit`, nên vẫn chỉ chạy được local.
 
 ## 4. Chạy local - làm trước, không cần Spark
 
