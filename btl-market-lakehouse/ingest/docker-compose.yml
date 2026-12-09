@@ -8,6 +8,7 @@
 #   - 3 free live producers (no API key needed): binance, yahoo, treasury
 #
 # Optional profiles:
+#   docker compose -f ingest/docker-compose.yml --profile alpaca up -d producer-alpaca  # needs ALPACA_API_KEY/SECRET_KEY in .env
 #   docker compose -f ingest/docker-compose.yml --profile backfill run --rm producer-backfill
 #   docker compose -f ingest/docker-compose.yml --profile replay up -d producer-replay
 name: btl-ingest-live
@@ -57,6 +58,7 @@ services:
       interval: 10s
       timeout: 10s
       retries: 12
+    restart: unless-stopped
     networks:
       - market
 
@@ -99,6 +101,7 @@ services:
       - "9001:9001"
     volumes:
       - minio_data:/data
+    restart: unless-stopped
     networks:
       - market
 
@@ -183,6 +186,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 24
+    restart: unless-stopped
     networks:
       - market
 
@@ -232,6 +236,17 @@ services:
       - "8003:8001"
     command: ["--source", "treasury", "--interval", "3600"]
 
+  producer-alpaca:
+    <<: *producer-common
+    profiles: ["alpaca"]
+    container_name: btl-producer-alpaca
+    env_file:
+      - path: ../.env
+        required: false
+    ports:
+      - "8004:8001"
+    command: ["--source", "alpaca"]
+
   producer-backfill:
     <<: *producer-common
     profiles: ["backfill"]
@@ -244,7 +259,7 @@ services:
     profiles: ["replay"]
     container_name: btl-producer-replay
     ports:
-      - "8004:8001"
+      - "8005:8001"
     environment:
       KAFKA_BOOTSTRAP: kafka:29092
       METRICS_PORT: "8001"
